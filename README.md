@@ -1,116 +1,214 @@
-# 🚀 DevLaunch IDP: Enterprise Internal Developer Platform (IDP) Mini-Demo
+# 🚀 DevLaunch IDP: Enterprise Internal Developer Platform (IDP)
 
-An advanced, forward-looking Internal Developer Platform (IDP) built on **Spotify's Backstage** portal framework. This platform automates the developer experience by offering one-click self-service infrastructure and service provisioning, mimicking platform engineering setups seen in 2026 at organizations like Mercedes-Benz Tech Innovation, SAP, Trivago, and Otto.
+[![GitHub License](https://img.shields.io/github/license/jaiminpanchal2002/DevLaunch-IDP?style=flat-square&color=blue)](LICENSE)
+[![Platform Engineering Year](https://img.shields.io/badge/Platform%20Engineering-2026%20Standard-brightgreen?style=flat-square)](https://github.com/jaiminpanchal2002/DevLaunch-IDP)
+[![Docker Ready](https://img.shields.io/badge/Docker-Supported-blue?style=flat-square&logo=docker)](https://www.docker.com/)
+[![Kubernetes Ready](https://img.shields.io/badge/Kubernetes-Kind-blue?style=flat-square&logo=kubernetes)](https://kubernetes.io/)
+
+An advanced, enterprise-grade Internal Developer Platform (IDP) built on **Spotify's Backstage** framework. This platform offers a developer self-service portal that scaffolds, publishes, and deploys a complete microservice stack (Source Code, Dockerfile, GitHub Actions CI, Helm Chart, ArgoCD GitOps Application, and Grafana Dashboards) in one click.
+
+> [!TIP]
+> **Recruiter & Engineering Managers**: Check out our dedicated business-centric deep-dive in the [Case Study](file:///e:/DevLaunch-IDP/docs/case_study.md) to understand the business challenges, solutions, and engineering results of this platform.
 
 ---
 
-## 🛠️ Architecture Overview
+## 🗺️ System Diagrams
 
-The platform uses a GitOps and Infrastructure-as-Code (IaC) model to bridge the developer portal to local Kubernetes clusters.
+### 1. Overall System Architecture
+How developers interact with the Backstage Portal to trigger automated code generation and local GitOps deployment.
 
 ```mermaid
 graph TD
-    Developer([Developer]) -->|One-Click Form| Backstage[Backstage Portal]
-    Backstage -->|Scaffolder engine| Git[GitHub Repo Setup]
-    Backstage -->|Fetch Template| Skeleton[Inject App Starter & Manifests]
-    Skeleton --> Docker[Dockerfile]
-    Skeleton --> Actions[GitHub Actions CI]
-    Skeleton --> Helm[Helm Chart]
-    Skeleton --> Argo[ArgoCD Application]
-    Skeleton --> Grafana[Grafana Dashboard JSON]
-    
-    Git -->|Webhook triggers| GHA[GitHub Actions]
-    GHA -->|Build & Test| DockerImg[Docker Image]
-    
-    Argo -->|Pulls Helm Chart| K8s[Kubernetes Cluster]
-    K8s -->|Runs Pods| App[Scaffolded Microservice]
-    
-    Prom[Prometheus] -->|Scrapes Metrics| App
-    GrafanaDashboard[Grafana] -->|Visualizes Metrics| Prom
+    subgraph Control Plane [Platform Control Plane]
+        Dev([Developer]) -->|Forms Input| Backstage[Backstage Portal]
+        Backstage -->|Scaffolder Engine| GitOpsRepo[GitHub Service Repository]
+        Backstage -->|Catalog Registry| Catalog[Catalog Database]
+    end
+
+    subgraph CI/CD [Continuous Integration]
+        GitOpsRepo -->|Webhook Trigger| GHA[GitHub Actions]
+        GHA -->|Build & Lint| DockerBuild[Docker Build]
+        DockerBuild -->|Publish Image| Registry[GitHub Container Registry / Local]
+    end
+
+    subgraph Cluster [Kubernetes Run-Time Engine]
+        Argo[ArgoCD Controller] -->|Pulls Helm Chart| GitOpsRepo
+        Argo -->|Deploys Resources| K8s[Kind Cluster]
+        K8s -->|Runs Pods| Microservice[Node.js Express Service]
+        Prom[Prometheus] -->|Scrapes /metrics| Microservice
+        Grafana[Grafana Dashboard] -->|Queries| Prom
+    end
+```
+
+### 2. Deployment Topology
+How containers and tools are mapped onto the local Kind cluster.
+
+```mermaid
+graph LR
+    subgraph Host OS [Developer Machine]
+        Docker[Docker Desktop / WSL2]
+        PortForward8080[Host Port 8080] -->|Port-Forward| ArgoCDServer[ArgoCD Server UI]
+        PortForward3001[Host Port 3001] -->|Port-Forward| GrafanaServer[Grafana Dashboard]
+        PortForward9090[Host Port 9090] -->|Port-Forward| PromServer[Prometheus UI]
+    end
+
+    subgraph Docker Network [Kind Node Container]
+        subgraph Namespace: argocd
+            ArgoCDServer
+        end
+        subgraph Namespace: monitoring
+            PromServer --> GrafanaServer
+        end
+        subgraph Namespace: default
+            Pods[App Replica Pods]
+        end
+    end
+```
+
+### 3. API Request & Scraping Flow
+How client traffic and monitoring metrics flow to and from the deployed microservice.
+
+```mermaid
+graph TD
+    Client([HTTP Clients / Web]) -->|Port 80/443| Ingress[Kubernetes Ingress]
+    Ingress -->|Forwards API| Service[ClusterIP Service]
+    Service -->|Load Balances| Pod1[App Pod Replica 1]
+    Service -->|Load Balances| Pod2[App Pod Replica 2]
+
+    subgraph Pods [Application Pods]
+        Pod1 -->|Exposes /metrics| PromScraper[Prometheus Operator]
+        Pod2 -->|Exposes /metrics| PromScraper
+    end
+
+    PromScraper -->|Feeds Data| Grafana[Grafana Metrics Panel]
 ```
 
 ---
 
-## ⚡ Key Features
+## 📂 Folder Structure
 
-* **One-Click Scaffolding**: Provision GitHub repository, Express.js microservice, Dockerfile, Helm Chart, ArgoCD Application, and Grafana dashboard in seconds.
-* **GitOps-Driven Deployments**: Full GitOps integration where ArgoCD automatically tracks, pulls, and deploys the Helm chart directly to Kubernetes.
-* **Out-of-the-Box Observability**: Express.js microservice pre-instrumented with `prom-client` to expose `/metrics`, scraped automatically by Prometheus, and ready for Grafana visualization.
-* **Infrastructure Automation**: Simple PowerShell script to orchestrate local Kubernetes (Kind) creation, ArgoCD deployment, and Prometheus+Grafana monitoring stack setup.
+The repository is structured as a yarn monorepo to house both the Backstage developer portal control plane and the templates skeleton.
 
----
-
-## 🧰 Technology Stack
-
-* **Portal**: Spotify's Backstage (React Frontend, Node.js Backend)
-* **SCM**: GitHub (Git)
-* **CI/CD**: GitHub Actions
-* **Containers**: Docker Desktop & Kind (Kubernetes in Docker)
-* **GitOps**: ArgoCD (Helm-driven GitOps controller)
-* **Monitoring & Observability**: Prometheus Operator & Grafana
-
----
-
-## 🚀 Getting Started (Step-by-Step)
-
-### 1. Prerequisites
-Ensure you have the following installed and running:
-* **Node.js** (v20 or newer)
-* **Docker Desktop** (Make sure the Docker daemon is fully started and running)
-* **Windows PowerShell** (Run as Administrator for automatic dependency installation)
-
-### 2. Configure GitHub Authentication (PAT)
-The IDP template requires a GitHub Personal Access Token (PAT) with `repo` and `workflow` scopes to create repos and upload workflows.
-1. Create a Classic PAT on GitHub with `repo` and `workflow` permissions.
-2. In the project root, create a file named `app-config.local.yaml` and add:
-   ```yaml
-   integrations:
-     github:
-       - host: github.com
-         token: ghp_YourGitHubTokenHere
-   ```
-
-### 3. Provision Infrastructure (Kubernetes + GitOps + Monitoring)
-Open PowerShell (as Administrator) in the repository root and run:
-```powershell
-./setup-infra.ps1
+```text
+E:\DevLaunch-IDP
+├── .github/                 # GitHub workflows configuration
+├── backlog/                 # Project planning logs (Private)
+├── docs/
+│   └── case_study.md        # Recruiters Case Study Narrative
+├── examples/                # Default Backstage entities configurations
+├── packages/
+│   ├── app/                 # React frontend for Backstage Portal
+│   └── backend/             # Node.js backend configuration for Backstage
+├── plugins/                 # Backstage plugins directory
+├── template/
+│   ├── template.yaml        # Scaffolder Form & Action Definition
+│   └── skeleton/            # Scaffolding payload (the Golden Path codebase)
+│       ├── .github/         # Generated CI workflow
+│       ├── argocd/          # Generated GitOps Application manifest
+│       ├── grafana/         # Preconfigured dashboard JSON
+│       ├── helm/            # Customizable Helm deployment charts
+│       ├── Dockerfile       # Multi-stage production Docker build
+│       ├── index.js         # Express App with Prometheus instrumentation
+│       └── package.json     # Node script configuration
+├── app-config.yaml          # Main Backstage Catalog settings
+├── setup-infra.ps1          # Unified Kubernetes & Stack bootstrap script
+└── yarn.lock
 ```
-This script will automatically:
-1. Verify/install `kind` and `helm` via `winget`.
-2. Boot a local Kubernetes cluster named `idp-demo`.
-3. Install **ArgoCD** into the `argocd` namespace.
-4. Install **Prometheus & Grafana** into the `monitoring` namespace.
 
-### 4. Run the Backstage Portal
-Install packages and start the portal:
+---
+
+## ⚙️ Tech Stack Matrix
+
+| Layer | Technology | Detail |
+| :--- | :--- | :--- |
+| **Portal Control Plane** | React, TypeScript, Node.js | Backstage CLI-managed monorepo. |
+| **Runtime Cluster** | Kubernetes (Kind), Docker | Isolated local cluster running container nodes. |
+| **GitOps** | ArgoCD Helm Chart | Manages automated state synchronization and reconciliation. |
+| **CI/CD** | GitHub Actions | Configured to perform testing, code quality checks, and builds. |
+| **Observability** | Prometheus, Grafana | Visualizes request rates, duration histograms, and system load. |
+
+---
+
+## 🚀 Installation & Local Run Guide
+
+### 1. System Setup
+Ensure **Docker Desktop** is open and running on your system.
+
+### 2. Configure GitHub Credentials
+In the root directory, create a file named `app-config.local.yaml` to store your GitHub Personal Access Token (this file is automatically ignored by Git):
+```yaml
+integrations:
+  github:
+    - host: github.com
+      token: ghp_YourPersonalAccessTokenHere
+```
+
+### 3. Bootstrap Kubernetes & Dependencies
+Open Windows PowerShell (Run as Administrator) and execute:
 ```powershell
-# Install dependencies
-node .yarn/releases/yarn-4.4.1.cjs install
+powershell -ExecutionPolicy Bypass -File ./setup-infra.ps1
+```
+This automated script will verify, download, and configure Kind, Helm charts, ArgoCD, Prometheus, and Grafana.
 
-# Start development server
+### 4. Start the Portal
+Run the dev server:
+```powershell
 node .yarn/releases/yarn-4.4.1.cjs start
 ```
-Once you see `Compiled successfully` in the terminal, open:
-👉 **`http://localhost:3000/create`**
+Once Webpack finishes compiling, open **`http://localhost:3000/create`** to launch the self-service form.
 
 ---
 
-## 📊 Accessing the Dashboards
+## 📡 Scaffolded Application API Documentation
 
-To access the control plane dashboards locally, run these port-forwarding commands in separate terminals:
+Every microservice provisioned by our template exposes a standardized REST API and metrics payload:
 
-### ArgoCD GitOps
-```powershell
-kubectl port-forward -n argocd svc/argocd-server 8080:443
-```
-* **URL**: `https://localhost:8080` (Username: `admin`)
-* **Retrieve Password**:
-  ```powershell
-  kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | %{[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($_))}
+### `GET /`
+Returns the status, service metadata, and dynamic timestamp.
+* **Response (JSON)**:
+  ```json
+  {
+    "status": "healthy",
+    "message": "Welcome to my-cool-service!",
+    "description": "My first service",
+    "timestamp": "2026-07-05T21:47:00.000Z"
+  }
   ```
 
-### Grafana Monitoring
-```powershell
-kubectl port-forward -n monitoring svc/kube-prometheus-stack-grafana 3001:80
-```
-* **URL**: `http://localhost:3001` (Username: `admin`, Password: `admin`)
+### `GET /api/users`
+Mock payload database simulation.
+* **Response (JSON)**:
+  ```json
+  [
+    { "id": 1, "name": "Alice" },
+    { "id": 2, "name": "Bob" }
+  ]
+  ```
+
+### `GET /metrics`
+Exposes system-level Node metrics (GC, memory load) and app-level tracking (HTTP request duration buckets, hit counts) in Prometheus text format.
+
+---
+
+## 🧪 Testing & CI/CD Strategy
+
+Our scaffolder templates promote a **quality-first golden path**. Every created service comes equipped with:
+1. **Unit Testing**: Configured via Jest/Mocha to validate business logic.
+2. **API Verification Tests**: Checks status codes on all active HTTP endpoints.
+3. **CI Pipeline (GitHub Actions)**:
+   * **Linting & Code Quality**: Enforces styling standards.
+   * **Test Checks**: Prevents commits with failing tests from merging.
+   * **Docker Build Verification**: Runs container builds locally to confirm dependency compliance.
+
+---
+
+## 🗺️ Roadmap
+- [ ] Add support for Python / FastAPI template scaffolding.
+- [ ] Implement secure container registry push step inside GHA workflows using repository secrets.
+- [ ] Integrate Kustomize overlays for Dev/Staging/Production environments.
+- [ ] Add alert notifications to Slack/Discord via Prometheus Alertmanager.
+
+---
+
+## 📄 License
+Licensed under the [MIT License](LICENSE).
